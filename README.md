@@ -15,7 +15,7 @@ This script was created as a spiritual successor and complete rewrite of the pop
 
 ### Main Features and Capabilities
 * **Cross-platform** — Fully supports **Windows** and **macOS** (including Apple Silicon & macOS Sequoia).
-* **Smart Anti-Overlap (`smart`)** — Automatically prevents dimension labels on narrow/small adjacent objects from colliding: flips outside labels to opposite sides (top/bottom or left/right) symmetrically from the center outward, and automatically steps out to the next tier when 3+ small objects are packed together. Works both for multi-object selections and when placing dimensions one by one next to existing ones.
+* **Smart Anti-Overlap (`smart`)** — Automatically prevents dimension labels on narrow/small adjacent objects from colliding: flips outside labels to opposite sides (top/bottom or left/right) symmetrically from the center outward, and automatically steps out to the next tier when 3+ small objects are packed together. Works best when selecting multiple adjacent objects at once, allowing the script to arrange all labels symmetrically with zero overlap.
 
   <p align="center">
     <img src="images/AI%20Dimension_143-1.png" alt="Smart Anti-Overlap Mode in AI Dimension v1.4.3" width="600" /><br/>
@@ -126,7 +126,7 @@ The plugin supports Adobe Illustrator CC 2014 – 2026+ on Windows & macOS.
 
 ### Основные возможности
 * **Кроссплатформенность** — полная поддержка **Windows** и **macOS** (включая Apple Silicon и macOS Sequoia).
-* **Умное авторазведение (`smart`)** — автоматическая защита от наложения вынесенных цифр на маленьких и узких объектах: симметрично раздвигает подписи в противоположные стороны от центра (вверх/вниз или влево/вправо), а при 3 и более мелких объектах подряд автоматически выносит размер на следующий уровень. Работает как при выделении группы объектов, так и при поочерёдной простановке рядом с уже существующими размерами.
+* **Умное авторазведение (`smart`)** — автоматическая защита от наложения вынесенных цифр на маленьких и узких объектах: симметрично раздвигает подписи в противоположные стороны от центра (вверх/вниз или влево/вправо), а при 3 и более мелких объектах подряд автоматически выносит размер на следующий уровень. Наилучший результат достигается при одновременном выделении сразу нескольких соседних объектов — скрипт видит всю группу целиком и раскладывает подписи максимально компактно и симметрично.
 
   <p align="center">
     <img src="images/AI%20Dimension_143-1.png" alt="Умный режим Smart в AI Dimension v1.4.3" width="600" /><br/>
