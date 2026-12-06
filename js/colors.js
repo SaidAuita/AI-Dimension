@@ -120,6 +120,7 @@ const Colors = (function() {
 
     return {
         init,
-        resetColors
+        resetColors,
+        updateCurrentColorPreview
     };
 })();

@@ -11,20 +11,21 @@ const Presets = (function() {
     // Default presets (if nothing saved)
     const defaultPresets = {
         min: {
-            add_mm: false, scale: '1:1', font_name: 'default', line_len: 5, precis: 0, line_stroke: 0.1, gap: 0.5, line_indent: 0.5, use_arrow: true, arrow_width: 2,
+            add_mm: false, scale: '1:1', unit_select: 'mm', font_name: 'default', line_len: 5, precis: 0, line_stroke: 0.1, gap: 0.5, line_indent: 0.5, use_arrow: true, arrow_width: 2,
             font_size: 8, cyan: 0, magenta: 0, yellow: 0, black: 100, add_layer: false, layer_name_text: 'layout', out_artboard: false, cascade: false, smart: true
         },
         med: {
-            add_mm: false, scale: '1:1', font_name: 'default', line_len: 10, precis: 2, line_stroke: 0.2, gap: 1, line_indent: 1, use_arrow: true, arrow_width: 3.5,
+            add_mm: false, scale: '1:1', unit_select: 'mm', font_name: 'default', line_len: 10, precis: 2, line_stroke: 0.2, gap: 1, line_indent: 1, use_arrow: true, arrow_width: 3.5,
             font_size: 14, cyan: 0, magenta: 0, yellow: 0, black: 100, add_layer: false, layer_name_text: 'layout', out_artboard: false, cascade: false, smart: true
         },
         max: {
-            add_mm: false, scale: '1:1', font_name: 'default', line_len: 20, precis: 3, line_stroke: 0.5, gap: 2, line_indent: 2, use_arrow: true, arrow_width: 5,
+            add_mm: false, scale: '1:1', unit_select: 'mm', font_name: 'default', line_len: 20, precis: 3, line_stroke: 0.5, gap: 2, line_indent: 2, use_arrow: true, arrow_width: 5,
             font_size: 24, cyan: 0, magenta: 0, yellow: 0, black: 100, add_layer: false, layer_name_text: 'layout', out_artboard: false, cascade: false, smart: true
         }
     };
 
     let currentPresets = {};
+    let activePresetType = null;
     
     // Default fallback state (the values hardcoded in index.html)
     const defaultGlobalState = {
@@ -80,14 +81,13 @@ const Presets = (function() {
     function applySettings(p) {
         if (!p) return;
         document.getElementById('add_mm').checked = !!p.add_mm;
-        if (document.getElementById('scale_ratio') && p.scale !== undefined) document.getElementById('scale_ratio').value = p.scale;
-        if (document.getElementById('unit_select') && p.unit_select !== undefined) document.getElementById('unit_select').value = p.unit_select;
-        if (p.font_name !== undefined) {
-            if (typeof FontPicker !== 'undefined' && typeof FontPicker.setFontByName === 'function') {
-                FontPicker.setFontByName(p.font_name);
-            } else if (document.getElementById('font_name')) {
-                document.getElementById('font_name').value = p.font_name;
-            }
+        if (document.getElementById('scale_ratio')) document.getElementById('scale_ratio').value = (p.scale !== undefined) ? p.scale : '1:1';
+        if (document.getElementById('unit_select')) document.getElementById('unit_select').value = (p.unit_select !== undefined) ? p.unit_select : 'mm';
+        const fontVal = (p.font_name !== undefined) ? p.font_name : 'default';
+        if (typeof FontPicker !== 'undefined' && typeof FontPicker.setFontByName === 'function') {
+            FontPicker.setFontByName(fontVal);
+        } else if (document.getElementById('font_name')) {
+            document.getElementById('font_name').value = fontVal;
         }
         document.getElementById('line_len').value = p.line_len !== undefined ? p.line_len : 10;
         document.getElementById('precis').value = p.precis !== undefined ? p.precis : 2;
@@ -103,6 +103,8 @@ const Presets = (function() {
             } else if (p.arrow_width !== undefined) {
                 const val = parseFloat(p.arrow_width);
                 useArrowEl.checked = !isNaN(val) && val > 0;
+            } else {
+                useArrowEl.checked = true;
             }
         }
         if (arrowInput) {
@@ -117,20 +119,24 @@ const Presets = (function() {
         document.getElementById('magenta').value = p.magenta !== undefined ? p.magenta : 0;
         document.getElementById('yellow').value = p.yellow !== undefined ? p.yellow : 0;
         document.getElementById('black').value = p.black !== undefined ? p.black : 100;
+        if (typeof Colors !== 'undefined' && typeof Colors.updateCurrentColorPreview === 'function') {
+            Colors.updateCurrentColorPreview();
+        }
         document.getElementById('add_layer').checked = !!p.add_layer;
-        if(p.layer_name_text !== undefined) document.getElementById('layer_name_text').value = p.layer_name_text;
+        document.getElementById('layer_name_text').value = (p.layer_name_text !== undefined) ? p.layer_name_text : 'layout';
         
         const outArtboard = document.getElementById('out_artboard');
-        if(outArtboard && p.out_artboard !== undefined) outArtboard.checked = !!p.out_artboard;
+        if (outArtboard) outArtboard.checked = !!p.out_artboard;
 
         const cascadeEl = document.getElementById('cascade');
-        if(cascadeEl && p.cascade !== undefined) cascadeEl.checked = !!p.cascade;
+        if (cascadeEl) cascadeEl.checked = !!p.cascade;
 
         const smartEl = document.getElementById('smart');
-        if(smartEl && p.smart !== undefined) smartEl.checked = !!p.smart;
+        if (smartEl) smartEl.checked = (p.smart !== undefined) ? !!p.smart : true;
     }
 
     function updateActiveHighlight(type) {
+        activePresetType = type || null;
         document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active-preset'));
         if (type) {
             const btn = document.getElementById(`btn_preset_${type}`);
@@ -183,7 +189,12 @@ const Presets = (function() {
         const btnSave = document.getElementById('btn_save');
         if (btnSave) {
             btnSave.addEventListener('click', () => {
-                saveLastUsed();
+                const current = collectCurrentSettings();
+                if (activePresetType) {
+                    currentPresets[activePresetType] = current;
+                    Storage.set(PRESETS_STORAGE_KEY, currentPresets);
+                }
+                Storage.set('ai_meas_last_state', Object.assign({}, current, { _active_preset: activePresetType }));
                 markSaved();
             });
         }
@@ -210,12 +221,18 @@ const Presets = (function() {
     function loadLastUsed() {
         // If we want to restore last state
         const lastUsed = Storage.get('ai_meas_last_state');
-        if (lastUsed) applySettings(lastUsed);
+        if (lastUsed) {
+            applySettings(lastUsed);
+            if (lastUsed._active_preset) {
+                updateActiveHighlight(lastUsed._active_preset);
+            }
+        }
         markUnsaved();
     }
 
     function saveLastUsed() {
-        Storage.set('ai_meas_last_state', collectCurrentSettings());
+        const current = collectCurrentSettings();
+        Storage.set('ai_meas_last_state', Object.assign({}, current, { _active_preset: activePresetType }));
     }
 
     return {

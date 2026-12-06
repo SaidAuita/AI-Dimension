@@ -53,7 +53,6 @@ const UI = (function() {
                 Presets.markUnsaved();
                 // Checkboxes shouldn't re-run measurements on canvas
                 if (e.target.type !== 'checkbox') {
-                    Presets.clearActiveHighlight();
                     Measurements.reRunMeasurement();
                 }
             });
