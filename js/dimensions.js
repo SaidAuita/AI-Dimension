@@ -222,9 +222,169 @@ var AIMeasurment = (function () {
         }
     }
 
+    // --- Smart Anti-Overlap Helpers ---
+    function boundsOverlap(b1, b2, pad) {
+        if (!b1 || !b2) return false;
+        pad = pad || 0;
+        // Illustrator coordinates: [left, top, right, bottom], top > bottom
+        if (b1[2] + pad <= b2[0]) return false;
+        if (b2[2] + pad <= b1[0]) return false;
+        if (b1[3] - pad >= b2[1]) return false;
+        if (b2[3] - pad >= b1[1]) return false;
+        return true;
+    }
+
+    function calcCascadeStep(fontSize, gap) {
+        return (fontSize * 1.35) + (gap * 1.2);
+    }
+
+    function calcDimLineBox(side, left, top, right, bott, stopBot, stopTop) {
+        switch (side) {
+            case 'top':
+                return [left, top + stopTop, right, top + stopBot];
+            case 'bott':
+                return [left, bott - stopBot, right, bott - stopTop];
+            case 'left':
+                return [left - stopTop, top, left - stopBot, bott];
+            case 'right':
+                return [right + stopBot, top, right + stopTop, bott];
+        }
+        return null;
+    }
+
+    function calcTextBox(side, left, top, right, bott, elW, elH, stopTop, textW, textH, gap, arW, flipOut) {
+        var sideLen = (side === 'top' || side === 'bott') ? elW : elH;
+        var isCase3 = !(textW < (sideLen - (arW > 0 ? arW : 0)));
+        var x0, x1;
+        if (!isCase3) {
+            x0 = sideLen / 2 - textW / 2;
+            x1 = sideLen / 2 + textW / 2;
+        } else {
+            var tail = arW > 0 ? (arW * 2) : 0;
+            if (flipOut) {
+                x1 = -tail - gap;
+                x0 = x1 - textW;
+            } else {
+                x0 = sideLen + tail + gap;
+                x1 = x0 + textW;
+            }
+        }
+
+        switch (side) {
+            case 'top':
+                return [left + x0, top + stopTop, left + x1, top + stopTop - textH];
+            case 'bott':
+                return [left + x0, bott - stopTop + textH, left + x1, bott - stopTop];
+            case 'left':
+                return [left - stopTop, bott + x1, left - stopTop + textH, bott + x0];
+            case 'right':
+                return [right + stopTop - textH, top - x0, right + stopTop, top - x1];
+        }
+        return null;
+    }
+
+    function hasBoxCollision(candBox, occupied, future, pad) {
+        if (!candBox) return false;
+        var i;
+        if (occupied) {
+            for (i = 0; i < occupied.length; i++) {
+                if (boundsOverlap(candBox, occupied[i], pad)) return true;
+            }
+        }
+        if (future) {
+            for (i = 0; i < future.length; i++) {
+                if (boundsOverlap(candBox, future[i], pad)) return true;
+            }
+        }
+        return false;
+    }
+
+    function collectExistingDimBoxes(lay) {
+        var boxes = [];
+        if (!lay || !lay.groupItems) return boxes;
+        var maxScan = Math.min(lay.groupItems.length, 300);
+        for (var i = 0; i < maxScan; i++) {
+            try {
+                var grp = lay.groupItems[i];
+                if (!grp.name || !grp.name.match(/^\d{7}$/)) continue;
+                var addedSub = false;
+                if (grp.textFrames && grp.textFrames.length > 0) {
+                    for (var t = 0; t < grp.textFrames.length; t++) {
+                        try {
+                            var tb = grp.textFrames[t].geometricBounds;
+                            if (tb && tb.length === 4) {
+                                boxes.push([tb[0], tb[1], tb[2], tb[3]]);
+                                addedSub = true;
+                            }
+                        } catch (eT) {}
+                    }
+                }
+                if (grp.pathItems && grp.pathItems.length > 0) {
+                    var pathUnion = null;
+                    for (var p = 0; p < grp.pathItems.length; p++) {
+                        try {
+                            var pb = grp.pathItems[p].geometricBounds;
+                            if (pb && pb.length === 4) {
+                                pathUnion = mergeBounds(pathUnion, [pb[0], pb[1], pb[2], pb[3]]);
+                            }
+                        } catch (eP) {}
+                    }
+                    if (pathUnion) {
+                        boxes.push(pathUnion);
+                        addedSub = true;
+                    }
+                }
+                if (!addedSub) {
+                    var gb = grp.geometricBounds;
+                    if (gb && gb.length === 4) {
+                        boxes.push([gb[0], gb[1], gb[2], gb[3]]);
+                    }
+                }
+            } catch (eG) {}
+        }
+        return boxes;
+    }
+
+    function resolveTargetLayer(u, sampleItem) {
+        var lay;
+        try {
+            lay = activeDocument.layers.getByName(u.layName);
+            if (lay.visible === false || lay.locked === true) {
+                if (u.addLay) {
+                    lay = activeDocument.layers.add();
+                    lay.name = u.layName;
+                } else {
+                    lay = sampleItem ? sampleItem.layer : activeDocument.activeLayer;
+                }
+            }
+        } catch (e) {
+            if (u.addLay) {
+                lay = activeDocument.layers.add();
+                lay.name = u.layName;
+            } else {
+                lay = sampleItem ? sampleItem.layer : activeDocument.activeLayer;
+            }
+        }
+        return lay;
+    }
+
+    function applyOutArtboard(left, top, right, bott, side, outArtboard, measType) {
+        if (outArtboard && activeDocument && activeDocument.artboards && activeDocument.artboards.length > 0 && (measType === 'linear' || measType === 'gap_h' || measType === 'gap_v')) {
+            var abIdx = activeDocument.artboards.getActiveArtboardIndex();
+            var abRect = activeDocument.artboards[abIdx].artboardRect;
+            switch (side) {
+                case 'top': top = abRect[1]; break;
+                case 'bott': bott = abRect[3]; break;
+                case 'left': left = abRect[0]; break;
+                case 'right': right = abRect[2]; break;
+            }
+        }
+        return [left, top, right, bott];
+    }
+
 
     // --- Core Measurement Execution ---
-    function executeMeasure(u, iterator, tier) {
+    function executeMeasure(u, iterator, tier, smartCtx) {
         tier = tier || 0;
         var side = u.side || 'top';
         var strkW = u.strkW;
@@ -239,11 +399,8 @@ var AIMeasurment = (function () {
         var layName = u.layName;
         var outArtboard = u.outArtboard;
 
-        var cascadeStep = 0;
-        if (tier > 0) {
-            // Adaptive cascade step based on font size and gap (points)
-            cascadeStep = (fontSize * 1.35) + (gap * 1.2);
-        }
+        var stepSize = calcCascadeStep(fontSize, gap);
+        var cascadeStep = tier * stepSize;
         var stopTop = u.stopTop + 1 + cascadeStep;
 
         var arH = arW > 0 ? (arW / 1.9) : 0;
@@ -380,7 +537,7 @@ var AIMeasurment = (function () {
                 return labl;
             }
 
-            function _addBaseMeas(sideLength, isBottom) {
+            function _addBaseMeas(sideLength, isBottom, flipOut) {
                 var stopPoints, arPoints, stopL, stopR;
                 var textW = txt.width;
                 var textH = txt.height;
@@ -432,13 +589,17 @@ var AIMeasurment = (function () {
                 } 
                 // Case 3: Text does NOT fit between extension lines -> place outside
                 else {
-                    var tailR = arW > 0 ? (arW * 2) : 0;
-                    txt.position = [sideLength + tailR + gap, txtY];
+                    var tail = arW > 0 ? (arW * 2) : 0;
+                    if (flipOut) {
+                        txt.position = [-tail - gap - textW, txtY];
+                    } else {
+                        txt.position = [sideLength + tail + gap, txtY];
+                    }
                     _addLine([[0, midY], [sideLength, midY]]);
 
                     if (arW > 0) {
                         _addLine([[-arW * 2, midY], [0, midY]]);
-                        _addLine([[sideLength, midY], [sideLength + tailR, midY]]);
+                        _addLine([[sideLength, midY], [sideLength + tail, midY]]);
 
                         arPoints = [[-arW, midY - arH / 2], [0, midY], [-arW, midY + arH / 2]];
                         _addArrow(arPoints);
@@ -446,7 +607,11 @@ var AIMeasurment = (function () {
                         arPoints = [[sideLength + arW, midY - arH / 2], [sideLength, midY], [sideLength + arW, midY + arH / 2]];
                         _addArrow(arPoints);
                     } else {
-                        _addLine([[sideLength, midY], [sideLength + gap, midY]]);
+                        if (flipOut) {
+                            _addLine([[-gap, midY], [0, midY]]);
+                        } else {
+                            _addLine([[sideLength, midY], [sideLength + gap, midY]]);
+                        }
                     }
                 }
 
@@ -463,38 +628,93 @@ var AIMeasurment = (function () {
                 if (measType === 'gap_h' && !activeSide) activeSide = 'top';
                 if (measType === 'gap_v' && !activeSide) activeSide = 'left';
 
+                var isHorizSide = (activeSide === 'top' || activeSide === 'bott');
+                txt = _addLabel((isHorizSide ? lablW : lablH) + units);
+
+                var flipOut = false;
+                var chosenTier = tier;
+                if (u.smart && smartCtx) {
+                    var sideLenCheck = isHorizSide ? elW : elH;
+                    var isCase3 = !(txt.width < (sideLenCheck - (arW > 0 ? arW : 0)));
+                    var pad = Math.max(1.0, gap * 0.4);
+                    var foundFree = false;
+                    var maxTier = tier + 6;
+
+                    // Determine preferred outside direction:
+                    // Upper/left half of a group prefers outward toward top/left;
+                    // Lower/right half prefers outward toward bottom/right.
+                    var flipOptions = [false];
+                    if (isCase3) {
+                        if (smartCtx.preferStart === true) {
+                            // Top (for left/right) or Left (for top/bott)
+                            flipOptions = (activeSide === 'left') ? [false, true] : [true, false];
+                        } else if (smartCtx.preferStart === false) {
+                            // Bottom (for left/right) or Right (for top/bott)
+                            flipOptions = (activeSide === 'left') ? [true, false] : [false, true];
+                        } else {
+                            // Single object: default direction first, then opposite
+                            flipOptions = [false, true];
+                        }
+                    }
+
+                    for (var tCand = tier; tCand <= maxTier && !foundFree; tCand++) {
+                        var candStopTop = u.stopTop + 1 + tCand * stepSize;
+                        for (var fIdx = 0; fIdx < flipOptions.length; fIdx++) {
+                            var fl = flipOptions[fIdx];
+                            var tBox = calcTextBox(activeSide, left, top, right, bott, elW, elH, candStopTop, txt.width, txt.height, gap, arW, fl);
+                            if (!hasBoxCollision(tBox, smartCtx.occupied, smartCtx.future, pad)) {
+                                chosenTier = tCand;
+                                flipOut = fl;
+                                foundFree = true;
+                                break;
+                            }
+                        }
+                    }
+                    stopTop = u.stopTop + 1 + chosenTier * stepSize;
+                }
+
                 switch (activeSide) {
                     case 'top':
-                        txt = _addLabel(lablW + units);
-                        var baseT = _addBaseMeas(elW, false);
+                        var baseT = _addBaseMeas(elW, false, flipOut);
                         var dxT = left - baseT.stopL.geometricBounds[0];
                         var dyT = (top + stopTop) - baseT.stopL.geometricBounds[1];
                         meas.translate(dxT, dyT);
                         break;
                     case 'bott':
-                        txt = _addLabel(lablW + units);
-                        var baseB = _addBaseMeas(elW, true);
+                        var baseB = _addBaseMeas(elW, true, flipOut);
                         var dxB = left - baseB.stopL.geometricBounds[0];
                         var dyB = (bott - stopBot) - baseB.stopL.geometricBounds[1];
                         meas.translate(dxB, dyB);
                         break;
                     case 'left':
-                        txt = _addLabel(lablH + units);
-                        var baseL = _addBaseMeas(elH, false);
+                        var baseL = _addBaseMeas(elH, false, flipOut);
                         meas.rotate(90);
                         var dxL = (left - stopBot) - baseL.stopR.geometricBounds[2];
                         var dyL = top - baseL.stopR.geometricBounds[1];
                         meas.translate(dxL, dyL);
                         break;
                     case 'right':
-                        txt = _addLabel(lablH + units);
-                        var baseR = _addBaseMeas(elH, false);
+                        var baseR = _addBaseMeas(elH, false, flipOut);
                         meas.rotate(-90);
                         meas.textFrames[0].rotate(180);
                         var dxR = (right + stopBot) - baseR.stopL.geometricBounds[0];
                         var dyR = top - baseR.stopL.geometricBounds[1];
                         meas.translate(dxR, dyR);
                         break;
+                }
+
+                if (u.smart && smartCtx && smartCtx.occupied) {
+                    try {
+                        var realTxtB = txt.geometricBounds;
+                        if (realTxtB && realTxtB.length === 4) {
+                            smartCtx.occupied.push([realTxtB[0], realTxtB[1], realTxtB[2], realTxtB[3]]);
+                        }
+                    } catch (eTB) {
+                        var fallbackTxtB = calcTextBox(activeSide, left, top, right, bott, elW, elH, stopTop, txt.width, txt.height, gap, arW, flipOut);
+                        if (fallbackTxtB) smartCtx.occupied.push(fallbackTxtB);
+                    }
+                    var lineBox = calcDimLineBox(activeSide, left, top, right, bott, stopBot, stopTop);
+                    if (lineBox) smartCtx.occupied.push(lineBox);
                 }
             } else if (measType === 'rad') {
             if (!isCircle(selection[iterator])) {
@@ -628,7 +848,15 @@ var AIMeasurment = (function () {
             // Dedicated Gap modes (gap_h, gap_v) or Ctrl+Click on 2 objects
             if ((u.measType === 'gap_h' || u.measType === 'gap_v') || (sel.length === 2 && u.ctrl === true)) {
                 if (sel.length >= 2) {
-                    var singleName = executeMeasure(u, -1, 0);
+                    var gapSmartCtx = null;
+                    if (u.smart) {
+                        var gapLay = resolveTargetLayer(u, null);
+                        gapSmartCtx = {
+                            occupied: collectExistingDimBoxes(gapLay),
+                            future: []
+                        };
+                    }
+                    var singleName = executeMeasure(u, -1, 0, gapSmartCtx);
                     if (singleName) res.push(singleName);
                     return JSON.stringify(res);
                 }
@@ -644,9 +872,13 @@ var AIMeasurment = (function () {
                 });
             }
 
-            // Stagger/cascade sorting: sort objects spatially to ensure alternating tiers
-            if (u.cascade && validItems.length > 1) {
-                var isVert = (u.side === 'left' || u.side === 'right' || u.measType === 'gap_v');
+            // Spatial sorting for cascade or smart anti-overlap
+            var activeSideRun = u.side || 'top';
+            if (u.measType === 'gap_h' && !u.side) activeSideRun = 'top';
+            if (u.measType === 'gap_v' && !u.side) activeSideRun = 'left';
+
+            if ((u.cascade || u.smart) && validItems.length > 1) {
+                var isVert = (activeSideRun === 'left' || activeSideRun === 'right' || u.measType === 'gap_v');
                 if (isVert) {
                     // Sort top to bottom (Y descending in Illustrator coordinate system)
                     validItems.sort(function(a, b) {
@@ -664,9 +896,43 @@ var AIMeasurment = (function () {
                 }
             }
 
+            var smartOccupied = null;
+            var allPlannedLineBoxes = null;
+            if (u.smart && validItems.length > 0 && (u.measType === 'linear' || u.measType === 'gap_h' || u.measType === 'gap_v')) {
+                var targetLay = resolveTargetLayer(u, sel[validItems[0].index]);
+                smartOccupied = collectExistingDimBoxes(targetLay);
+                allPlannedLineBoxes = [];
+                var stepSz = calcCascadeStep(u.fontSize, u.gap);
+                for (var pIdx = 0; pIdx < validItems.length; pIdx++) {
+                    var pb = validItems[pIdx].bounds;
+                    if (!pb) {
+                        allPlannedLineBoxes.push(null);
+                        continue;
+                    }
+                    var pTier = (u.cascade && validItems.length > 1) ? (pIdx % 2) : 0;
+                    var pStopTop = u.stopTop + 1 + pTier * stepSz;
+                    var eff = applyOutArtboard(pb[0], pb[1], pb[2], pb[3], activeSideRun, u.outArtboard, u.measType);
+                    allPlannedLineBoxes.push(calcDimLineBox(activeSideRun, eff[0], eff[1], eff[2], eff[3], u.stopBot, pStopTop));
+                }
+            }
+
             for (var k = 0; k < validItems.length; k++) {
                 var tier = (u.cascade && validItems.length > 1) ? (k % 2) : 0;
-                var measName = executeMeasure(u, validItems[k].index, tier);
+                var smartCtx = null;
+                if (smartOccupied) {
+                    var futureBoxes = [];
+                    if (allPlannedLineBoxes) {
+                        for (var f = k + 1; f < allPlannedLineBoxes.length; f++) {
+                            if (allPlannedLineBoxes[f]) futureBoxes.push(allPlannedLineBoxes[f]);
+                        }
+                    }
+                    smartCtx = {
+                        occupied: smartOccupied,
+                        future: futureBoxes,
+                        preferStart: (validItems.length > 1) ? (k < validItems.length / 2) : null
+                    };
+                }
+                var measName = executeMeasure(u, validItems[k].index, tier, smartCtx);
                 if (measName) {
                     res.push(measName);
                 }

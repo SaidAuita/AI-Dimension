@@ -90,14 +90,13 @@ const Colors = (function() {
         swatchElements.forEach(el => {
             el.addEventListener('click', (e) => {
                 const index = parseInt(el.getAttribute('data-index'), 10);
-                const isSaveMode = document.getElementById('chk_save').checked;
-
-                if (isSaveMode) {
+                if (e.shiftKey) {
                     swatches[index] = getCurrentCMYK();
                     Storage.set(SWATCH_STORAGE_KEY, swatches);
                     renderSwatches();
-                    // Optional: Uncheck save mode after saving
-                    // document.getElementById('chk_save').checked = false;
+                    if (typeof Presets !== 'undefined' && typeof Presets.markSaved === 'function') {
+                        Presets.markSaved();
+                    }
                 } else {
                     applyCMYK(swatches[index]);
                 }

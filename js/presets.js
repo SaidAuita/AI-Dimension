@@ -12,15 +12,15 @@ const Presets = (function() {
     const defaultPresets = {
         min: {
             add_mm: false, scale: '1:1', font_name: 'default', line_len: 5, precis: 0, line_stroke: 0.1, gap: 0.5, line_indent: 0.5, use_arrow: true, arrow_width: 2,
-            font_size: 8, cyan: 0, magenta: 0, yellow: 0, black: 100, add_layer: false, layer_name_text: 'layout', out_artboard: false, cascade: false
+            font_size: 8, cyan: 0, magenta: 0, yellow: 0, black: 100, add_layer: false, layer_name_text: 'layout', out_artboard: false, cascade: false, smart: true
         },
         med: {
             add_mm: false, scale: '1:1', font_name: 'default', line_len: 10, precis: 2, line_stroke: 0.2, gap: 1, line_indent: 1, use_arrow: true, arrow_width: 3.5,
-            font_size: 14, cyan: 0, magenta: 0, yellow: 0, black: 100, add_layer: false, layer_name_text: 'layout', out_artboard: false, cascade: false
+            font_size: 14, cyan: 0, magenta: 0, yellow: 0, black: 100, add_layer: false, layer_name_text: 'layout', out_artboard: false, cascade: false, smart: true
         },
         max: {
             add_mm: false, scale: '1:1', font_name: 'default', line_len: 20, precis: 3, line_stroke: 0.5, gap: 2, line_indent: 2, use_arrow: true, arrow_width: 5,
-            font_size: 24, cyan: 0, magenta: 0, yellow: 0, black: 100, add_layer: false, layer_name_text: 'layout', out_artboard: false, cascade: false
+            font_size: 24, cyan: 0, magenta: 0, yellow: 0, black: 100, add_layer: false, layer_name_text: 'layout', out_artboard: false, cascade: false, smart: true
         }
     };
 
@@ -29,7 +29,7 @@ const Presets = (function() {
     // Default fallback state (the values hardcoded in index.html)
     const defaultGlobalState = {
         add_mm: false, scale: '1:1', unit_select: 'mm', font_name: 'default', line_len: 10, precis: 2, line_stroke: 0.2, gap: 0.5, line_indent: 1.0, use_arrow: true, arrow_width: 3.5,
-        font_size: 14, cyan: 0, magenta: 0, yellow: 0, black: 100, add_layer: false, layer_name_text: 'layout', out_artboard: false, cascade: false
+        font_size: 14, cyan: 0, magenta: 0, yellow: 0, black: 100, add_layer: false, layer_name_text: 'layout', out_artboard: false, cascade: false, smart: true
     };
 
     function init() {
@@ -72,7 +72,8 @@ const Presets = (function() {
             add_layer: document.getElementById('add_layer').checked,
             layer_name_text: document.getElementById('layer_name_text').value,
             out_artboard: document.getElementById('out_artboard') ? document.getElementById('out_artboard').checked : false,
-            cascade: document.getElementById('cascade') ? document.getElementById('cascade').checked : false
+            cascade: document.getElementById('cascade') ? document.getElementById('cascade').checked : false,
+            smart: document.getElementById('smart') ? document.getElementById('smart').checked : true
         };
     }
 
@@ -124,6 +125,9 @@ const Presets = (function() {
 
         const cascadeEl = document.getElementById('cascade');
         if(cascadeEl && p.cascade !== undefined) cascadeEl.checked = !!p.cascade;
+
+        const smartEl = document.getElementById('smart');
+        if(smartEl && p.smart !== undefined) smartEl.checked = !!p.smart;
     }
 
     function updateActiveHighlight(type) {
@@ -138,22 +142,51 @@ const Presets = (function() {
         updateActiveHighlight(null);
     }
 
-    function handlePresetClick(type) {
-        const isSaveMode = document.getElementById('chk_save').checked;
-        if (isSaveMode) {
+    function setSaveButtonState(isSaved) {
+        const btnSave = document.getElementById('btn_save');
+        if (!btnSave) return;
+        if (isSaved) {
+            btnSave.classList.add('is-saved');
+        } else {
+            btnSave.classList.remove('is-saved');
+        }
+    }
+
+    function markSaved() {
+        setSaveButtonState(true);
+    }
+
+    function markUnsaved() {
+        setSaveButtonState(false);
+    }
+
+    function handlePresetClick(type, e) {
+        const isOverwrite = !!(e && e.shiftKey);
+        if (isOverwrite) {
             currentPresets[type] = collectCurrentSettings();
             Storage.set(PRESETS_STORAGE_KEY, currentPresets);
-            // Optional: document.getElementById('chk_save').checked = false;
+            saveLastUsed();
+            updateActiveHighlight(type);
+            markSaved();
         } else {
             applySettings(currentPresets[type] || defaultPresets[type]);
             updateActiveHighlight(type);
+            markUnsaved();
         }
     }
 
     function bindEvents() {
-        document.getElementById('btn_preset_min').addEventListener('click', () => handlePresetClick('min'));
-        document.getElementById('btn_preset_med').addEventListener('click', () => handlePresetClick('med'));
-        document.getElementById('btn_preset_max').addEventListener('click', () => handlePresetClick('max'));
+        document.getElementById('btn_preset_min').addEventListener('click', (e) => handlePresetClick('min', e));
+        document.getElementById('btn_preset_med').addEventListener('click', (e) => handlePresetClick('med', e));
+        document.getElementById('btn_preset_max').addEventListener('click', (e) => handlePresetClick('max', e));
+
+        const btnSave = document.getElementById('btn_save');
+        if (btnSave) {
+            btnSave.addEventListener('click', () => {
+                saveLastUsed();
+                markSaved();
+            });
+        }
         
         const btnDefault = document.getElementById('btn_default');
         if (btnDefault) {
@@ -164,6 +197,7 @@ const Presets = (function() {
                     applySettings(defaultGlobalState);
                     saveLastUsed();
                     clearActiveHighlight();
+                    markUnsaved();
                     if (typeof Colors !== 'undefined' && typeof Colors.resetColors === 'function') {
                         Colors.resetColors();
                     }
@@ -177,6 +211,7 @@ const Presets = (function() {
         // If we want to restore last state
         const lastUsed = Storage.get('ai_meas_last_state');
         if (lastUsed) applySettings(lastUsed);
+        markUnsaved();
     }
 
     function saveLastUsed() {
@@ -187,6 +222,8 @@ const Presets = (function() {
         init,
         loadLastUsed,
         saveLastUsed,
-        clearActiveHighlight
+        clearActiveHighlight,
+        markSaved,
+        markUnsaved
     };
 })();

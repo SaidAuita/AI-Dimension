@@ -64,6 +64,8 @@ const Measurements = (function() {
         const outArtboard = outArtboardEl ? outArtboardEl.checked : false;
         const cascadeEl = document.getElementById('cascade');
         const cascade = cascadeEl ? cascadeEl.checked : false;
+        const smartEl = document.getElementById('smart');
+        const smart = smartEl ? smartEl.checked : false;
 
         const fontName = document.getElementById('font_name') ? document.getElementById('font_name').value : 'default';
 
@@ -87,7 +89,8 @@ const Measurements = (function() {
             fontName: fontName,
             fontNum: 0,
             outArtboard: outArtboard,
-            cascade: cascade
+            cascade: cascade,
+            smart: smart
         };
 
         // If linear or gap measurement, delete old overlapping dimensions first

@@ -42,13 +42,17 @@ const UI = (function() {
     }
 
     function bindSaveStateOnInput() {
-        // Automatically save the state when an input loses focus or changes
+        // Mark save button as gray (modified) whenever any setting changes
         const inputs = document.querySelectorAll('input, select');
         inputs.forEach(input => {
+            input.addEventListener('input', () => {
+                Presets.markUnsaved();
+            });
             input.addEventListener('change', (e) => {
                 Presets.saveLastUsed();
+                Presets.markUnsaved();
                 // Checkboxes shouldn't re-run measurements on canvas
-                if (e.target.id !== 'chk_save' && e.target.type !== 'checkbox') {
+                if (e.target.type !== 'checkbox') {
                     Presets.clearActiveHighlight();
                     Measurements.reRunMeasurement();
                 }

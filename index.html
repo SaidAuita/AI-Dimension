@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <link id="hostStyle" rel="stylesheet" href="css/styles.css"/>
-    <title>AI Dimension v1.4.2</title>
+    <title>AI Dimension v1.4.3</title>
 </head>
 <body class="hostElt">
 
@@ -171,18 +171,20 @@
         </div>
 
         <div class="row checkboxes-row" style="justify-content: space-between;">
-            <div style="display: flex; align-items: center; gap: 8px;">
-                <label class="checkbox-label" title="Position dimensions outside active artboard">
-                    <input type="checkbox" id="out_artboard"/> out artboard
-                </label>
-                <label class="checkbox-label" title="Stagger/cascade dimension lines alternately (higher/lower) for multiple objects">
-                    <input type="checkbox" id="cascade"/> cascade
-                </label>
-            </div>
+            <label class="checkbox-label" title="Position dimensions outside active artboard">
+                <input type="checkbox" id="out_artboard"/> out artboard
+            </label>
+            <label class="checkbox-label" title="Stagger/cascade dimension lines alternately (higher/lower) for multiple objects">
+                <input type="checkbox" id="cascade"/> cascade
+            </label>
+            <label class="checkbox-label" title="Smart anti-overlap: flip outside labels to opposite sides or step out automatically">
+                <input type="checkbox" id="smart" checked/> smart
+            </label>
+        </div>
+
+        <div class="row actions-row" style="justify-content: space-between;">
+            <button class="hostButton save-btn" id="btn_save" style="padding: 1px 8px; font-size: 10px;" title="Save current settings (green = saved, gray = modified). Shift+Click a preset or color swatch to overwrite it">save</button>
             <div style="display: flex; align-items: center;">
-                <label class="checkbox-label">
-                    <input type="checkbox" id="chk_save"/> save
-                </label>
                 <button class="hostButton" id="btn_clear" style="margin-left: 6px; padding: 1px 6px; font-size: 10px;" title="Delete all dimensions">clear</button>
                 <button class="hostButton" id="btn_default" style="margin-left: 6px; padding: 1px 6px; font-size: 10px;" title="Restore default settings">default</button>
             </div>
@@ -199,13 +201,43 @@
 
     <!-- FOOTER LINKS -->
     <div class="footer-links">
-        <a href="#" class="footer-link" id="link_github" title="https://github.com/SaidAuita/AI-Dimension">Author: github.com/SaidAuita/AI-Dimension</a>
+        <div class="footer-top-row">
+            <a href="#" class="footer-link" id="link_github" title="https://github.com/SaidAuita/AI-Dimension">Author: github.com/SaidAuita/AI-Dimension</a>
+            <span id="panel_build_version" class="panel-version-badge" onclick="reloadExtensionPanel()" title="Click to reload panel &amp; script (Нажмите для перезагрузки)">v1.4.3</span>
+        </div>
         <a href="#" class="footer-link" id="link_tools" title="https://ph-cu-s.com/tools">More scripts: ph-cu-s.com/tools</a>
     </div>
 
 </div>
 
 <script src="js/libs/CSInterface.js"></script>
+<script>
+    function reloadExtensionPanel() {
+        try {
+            var csi = (typeof CSInterface !== 'undefined') ? new CSInterface() : null;
+            if (csi && typeof SystemPath !== 'undefined') {
+                var extRoot = csi.getSystemPath(SystemPath.EXTENSION);
+                if (extRoot) {
+                    var cleanExt = decodeURIComponent(extRoot)
+                        .replace(/^file:\/{2,3}/i, '')
+                        .replace(/^\/([a-zA-Z]:)/, '$1')
+                        .replace(/\\/g, '/');
+                    var jsxFile = cleanExt + '/js/dimensions.js';
+                    csi.evalScript('try { $.evalFile(new File(' + JSON.stringify(jsxFile) + ')); "OK"; } catch(e) { e.message; }');
+                }
+            }
+        } catch (eJsx) {}
+        setTimeout(function () {
+            try {
+                var loc = window.location;
+                var cleanPath = (loc.pathname || loc.href).split('?')[0];
+                loc.href = cleanPath + '?_r=' + Date.now();
+            } catch (e) {
+                window.location.reload();
+            }
+        }, 80);
+    }
+</script>
 <script src="js/themeManager.js"></script>
 <script src="js/storage.js"></script>
 <script src="js/colors.js"></script>

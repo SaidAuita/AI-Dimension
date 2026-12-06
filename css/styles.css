@@ -299,7 +299,23 @@ select.hostInput optgroup, optgroup {
 
 .checkboxes-row {
     margin-top: 4px;
-    gap: 15px;
+    gap: 6px;
+}
+
+.actions-row {
+    margin-top: 2px;
+    gap: 6px;
+}
+
+.save-btn {
+    min-width: 46px;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.save-btn.is-saved {
+    background-color: #2e6f40;
+    border-color: #3f9156;
+    color: #e8f5e9;
 }
 
 /* Presets */
@@ -326,6 +342,32 @@ select.hostInput optgroup, optgroup {
     display: flex;
     flex-direction: column;
     gap: 2px;
+}
+
+.footer-top-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+}
+
+.panel-version-badge {
+    font-size: 9px;
+    font-weight: 600;
+    opacity: 0.7;
+    cursor: pointer;
+    padding: 0 4px;
+    border-radius: 2px;
+    border: 1px solid rgba(128, 128, 128, 0.35);
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: opacity 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.panel-version-badge:hover {
+    opacity: 1;
+    color: #2680eb;
+    border-color: #2680eb;
 }
 
 .footer-link {

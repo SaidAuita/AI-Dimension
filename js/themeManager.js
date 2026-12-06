@@ -107,7 +107,15 @@ var themeManager = (function () {
         addRule(styleId, ".hostButton", "background-color:" + "#" + darkBgdColor);
         addRule(styleId, ".hostButton:hover", "background-color:" + "#" + bgdColor);
         addRule(styleId, ".hostButton:active", "background-color:" + "#" + darkBgdColor);
-        addRule(styleId, ".hostButton", "border-color: " + "#" + lightBgdColor);        
+        addRule(styleId, ".hostButton", "border-color: " + "#" + lightBgdColor);
+
+        var saveBg = isDark ? "#2e6f40" : "#d4edda";
+        var saveHoverBg = isDark ? "#36804b" : "#c3e6cb";
+        var saveBorder = isDark ? "#3f9156" : "#5ca870";
+        var saveColor = isDark ? "#e8f5e9" : "#1b5e20";
+        addRule(styleId, ".hostButton.save-btn.is-saved", "background-color: " + saveBg + " !important; border-color: " + saveBorder + " !important; color: " + saveColor + " !important;");
+        addRule(styleId, ".hostButton.save-btn.is-saved:hover", "background-color: " + saveHoverBg + " !important;");
+
         addRule(styleId, "select option, option", "background-color: " + optionBg + "; color: " + optionColor + ";");
         addRule(styleId, "select optgroup, optgroup", "background-color: " + optgroupBg + "; color: " + optgroupColor + ";");
 
